@@ -15,6 +15,7 @@ public partial class CalendarWindow : FluentWindow
     {
         _vm = vm;
         InitializeComponent();
+        PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); }; // Esc closes, like a dialog
         DataContext = vm;
         Loaded += async (_, _) => { await vm.LoadAsync(); ScrollWeekToMorning(); };
         vm.PropertyChanged += OnViewModelPropertyChanged;

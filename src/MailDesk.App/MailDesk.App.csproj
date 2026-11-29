@@ -25,4 +25,14 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <ApplicationIcon>Assets/MailDesk.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets/MailDesk.ico" />
+    <Resource Include="Assets/MailDesk.png" />
+    <Resource Include="Assets/MailDesk-32.png" />
+  </ItemGroup>
+
 </Project>

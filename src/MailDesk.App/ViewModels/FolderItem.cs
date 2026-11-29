@@ -66,7 +66,7 @@ public sealed partial class FolderItem : ObservableObject
         SmartView.Waiting => "",
         SmartView.Newsletters => "",
         SmartView.Notifications => "",
-        SmartView.CleanUp => "\uE74D",
+        SmartView.CleanUp => "\uEA99",
         _ => Kind switch
         {
             FolderKind.Inbox => "",

@@ -10,7 +10,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
-        Title="MailDesk" Height="820" Width="1320" MinWidth="960" MinHeight="540"
+        Title="MailDesk" Height="820" Width="1400" MinWidth="960" MinHeight="540" Icon="pack://application:,,,/Assets/MailDesk.ico"
         ExtendsContentIntoTitleBar="True" WindowBackdropType="None" WindowCornerPreference="Round"
         Background="{StaticResource SurfaceBrush}"
         WindowStartupLocation="CenterScreen" PreviewKeyDown="Window_PreviewKeyDown">
@@ -29,7 +29,11 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <ui:TitleBar Grid.Row="0" Title="MailDesk" Foreground="White" />
+                <ui:TitleBar Grid.Row="0" Title="MailDesk" Foreground="White">
+                    <ui:TitleBar.Icon>
+                        <ui:ImageIcon Source="pack://application:,,,/Assets/MailDesk-32.png" />
+                    </ui:TitleBar.Icon>
+                </ui:TitleBar>
                 <Grid Grid.Row="1" Margin="12,0,12,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -43,11 +47,8 @@
                                 <TextBlock Text="New message" />
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource TopBarButtonStyle}" Command="{Binding AddAccountCommand}" Margin="0,0,6,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Add account" />
-                            </StackPanel>
+                        <Button Style="{StaticResource TopBarButtonStyle}" Command="{Binding AddAccountCommand}" Margin="0,0,6,0" ToolTip="Add account">
+                            <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" />
                         </Button>
                         <Button Style="{StaticResource TopBarButtonStyle}" Command="{Binding SyncCommand}" Margin="0,0,6,0">
                             <StackPanel Orientation="Horizontal">
@@ -88,7 +89,7 @@
                     </StackPanel>
 
                     <!-- Centered Slack-style search -->
-                    <Border Grid.Column="1" Background="{StaticResource SearchFieldBrush}" CornerRadius="6" MaxWidth="560" Height="32" Margin="24,0" VerticalAlignment="Center">
+                    <Border Grid.Column="1" Background="{StaticResource SearchFieldBrush}" CornerRadius="6" MinWidth="240" MaxWidth="560" Height="32" Margin="16,0" VerticalAlignment="Center">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -159,7 +160,7 @@
                             <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
                         </Button>
                         <Button Style="{StaticResource TopBarButtonStyle}" Command="{Binding ToggleAgentPaneCommand}" ToolTip="Agent review panel">
-                            <TextBlock Text="&#xE90B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                            <TextBlock Text="&#xE99A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
                         </Button>
                     </StackPanel>
                 </Grid>
@@ -192,8 +193,8 @@
                         <TextBlock Text="{Binding WorkspaceSubtitle}" Foreground="{StaticResource SidebarTextBrush}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                         <TextBlock Text="Views" Foreground="{StaticResource SidebarTextBrush}" FontSize="13" FontWeight="SemiBold" Margin="0,18,0,0" />
                     </StackPanel>
-                    <!-- Smart views share SelectedFolder with the folder list: selecting in one clears the other's highlight. -->
-                    <ListBox Grid.Row="1" x:Name="ViewList" ItemsSource="{Binding Views}" SelectedItem="{Binding SelectedFolder}"
+                    <!-- The three sidebar lists share one selection; the code-behind clears the other two when one is clicked. -->
+                    <ListBox Grid.Row="1" x:Name="ViewList" ItemsSource="{Binding Views}" SelectionChanged="SidebarList_SelectionChanged"
                              Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource SidebarItemStyle}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
@@ -217,7 +218,7 @@
                     <!-- Saved searches: each re-runs its query when selected. Hidden until the first one is saved. -->
                     <TextBlock Grid.Row="2" Text="Saved searches" Foreground="{StaticResource SidebarTextBrush}" FontSize="13" FontWeight="SemiBold" Margin="20,14,20,0"
                                Visibility="{Binding HasSavedSearches, Converter={StaticResource BoolToVisibility}}" />
-                    <ListBox Grid.Row="3" x:Name="SavedSearchList" ItemsSource="{Binding SavedSearches}" SelectedItem="{Binding SelectedFolder}"
+                    <ListBox Grid.Row="3" x:Name="SavedSearchList" ItemsSource="{Binding SavedSearches}" SelectionChanged="SidebarList_SelectionChanged"
                              Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource SidebarItemStyle}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" MaxHeight="180"
                              Visibility="{Binding HasSavedSearches, Converter={StaticResource BoolToVisibility}}">
@@ -244,7 +245,7 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                     <TextBlock Grid.Row="4" Text="Folders" Foreground="{StaticResource SidebarTextBrush}" FontSize="13" FontWeight="SemiBold" Margin="20,14,20,8" />
-                    <ListBox Grid.Row="5" x:Name="FolderList" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}"
+                    <ListBox Grid.Row="5" x:Name="FolderList" ItemsSource="{Binding Folders}" SelectionChanged="SidebarList_SelectionChanged"
                              Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource SidebarItemStyle}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              AllowDrop="True" DragOver="FolderList_DragOver" DragLeave="FolderList_DragLeave" Drop="FolderList_Drop">
@@ -293,7 +294,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="{Binding ListTitle}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding ListSubtitle}" FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding ListSubtitle}" FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <!-- Clean up view only: review what has been learned about senders you bin -->
                         <Button Grid.Column="1" Command="{Binding OpenHabitsCommand}" VerticalAlignment="Top" Margin="8,0,0,0" Padding="8,3" FontSize="11" Cursor="Hand"

@@ -20,6 +20,7 @@ public partial class MainWindow : FluentWindow
     private readonly IMailStore _store;
     private readonly MailDesk.Agent.IDraftingService _drafter;
     private bool _readerReady;
+    private bool _syncingSidebar;
 
     public MainWindow(MainViewModel vm, IMailSync sync, ICredentialProtector protector, IMailSender sender, IMailStore store, MailDesk.Agent.IDraftingService drafter)
     {
@@ -87,6 +88,7 @@ public partial class MainWindow : FluentWindow
         vm.RequestRuleEditor = ShowRuleEditorAsync;
         vm.RequestRulesWindow = ShowRulesWindowAsync;
         vm.PropertyChanged += OnViewModelPropertyChanged;
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.SelectedFolder)) SyncSidebarSelection(); };
         Loaded += async (_, _) => await InitReaderAsync();
     }
 
@@ -306,5 +308,36 @@ public partial class MainWindow : FluentWindow
         var window = new ComposeWindow(new ComposeViewModel(_sender, account, seed, _drafter)) { Owner = this };
         window.ShowDialog();
         return Task.FromResult(window.Outcome);
+    }
+
+    // ---------------- Sidebar selection ----------------
+    // Views, saved searches and folders are three ListBoxes sharing one SelectedFolder. WPF keeps a ListBox's old
+    // highlight when the bound item is not in that list, so the sync is done by hand: the clicked list wins and
+    // the other two clear; programmatic changes (palette, start-up) highlight whichever list holds the item.
+
+    private System.Windows.Controls.ListBox[] SidebarLists => [ViewList, SavedSearchList, FolderList];
+
+    private void SidebarList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_syncingSidebar || e.AddedItems.Count == 0 || e.AddedItems[0] is not FolderItem item) return;
+        _syncingSidebar = true;
+        try { foreach (var list in SidebarLists) if (!ReferenceEquals(list, sender)) list.UnselectAll(); }
+        finally { _syncingSidebar = false; }
+        if (!ReferenceEquals(_vm.SelectedFolder, item)) _vm.SelectedFolder = item;
+    }
+
+    private void SyncSidebarSelection()
+    {
+        if (_syncingSidebar) return;
+        _syncingSidebar = true;
+        try
+        {
+            foreach (var list in SidebarLists)
+            {
+                if (_vm.SelectedFolder is { } item && list.Items.Contains(item)) list.SelectedItem = item;
+                else list.UnselectAll();
+            }
+        }
+        finally { _syncingSidebar = false; }
     }
 }

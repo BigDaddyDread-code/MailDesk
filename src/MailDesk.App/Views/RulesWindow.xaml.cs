@@ -14,6 +14,7 @@ public partial class RulesWindow : FluentWindow
     {
         _vm = vm;
         InitializeComponent();
+        PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); }; // Esc closes, like a dialog
         DataContext = vm;
     }
 

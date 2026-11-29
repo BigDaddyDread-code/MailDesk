@@ -312,6 +312,7 @@ in the compose window's Send button.
 | `Ctrl+Shift+V` | Conversations or single messages |
 | `Ctrl+T`, `Ctrl+Shift+C` | Tasks, Calendar |
 | `Ctrl+Shift+A` | Agent pane |
+| `Esc` | Close the palette or any tool window (Rules, Calendar, Habits, Reminders, Commitments) |
 
 Every shortcut needs Ctrl or a function key, so typing in the search or question box is never hijacked. The palette shows
 each command's shortcut beside it.

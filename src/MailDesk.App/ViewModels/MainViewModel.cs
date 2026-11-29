@@ -530,7 +530,7 @@ public sealed partial class MainViewModel : ObservableObject
                 SmartView.Waiting => rows.Count == 0 ? "Nobody owes you a reply." : $"{rows.Count} sent message{(rows.Count == 1 ? "" : "s")} waiting for a reply",
                 SmartView.AllInboxes => $"{rows.Count} messages across {Accounts.Count} account{(Accounts.Count == 1 ? "" : "s")}, {unread} unread",
                 SmartView.CleanUp => rows.Count == 0
-                    ? "Nothing to clear. This view learns from what you move to Trash yourself: once a sender has been binned a few times and rarely kept, their Inbox mail shows here."
+                    ? "Nothing to clear yet. Once you have binned a sender a few times by hand, their Inbox mail shows here."
                     : $"{rows.Count} message{(rows.Count == 1 ? "" : "s")} from {rows.Select(m => m.FromAddress.ToLowerInvariant()).Distinct().Count()} sender{(rows.Select(m => m.FromAddress.ToLowerInvariant()).Distinct().Count() == 1 ? "" : "s")} you usually bin. Select all and press Delete, or open Habits to make rules.",
                 _ => $"{rows.Count} messages, {unread} unread. {SelectedFolder.Description}",
             };
@@ -1420,7 +1420,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         AddSync("Search mail", "Actions", () => RequestFocusSearch?.Invoke(), "Jump to the search box", "Ctrl+F");
         if (!string.IsNullOrWhiteSpace(SearchText)) Add("Save this search", "Actions", SaveSearchAsync, SearchText);
-        Add("Sync", "Actions", SyncAsync, SelectedFolder?.DisplayName ?? "", "F5");
+        Add("Sync", "Actions", SyncAsync, SelectedFolder is { IsSearch: true } ? "The folders behind this search" : SelectedFolder?.DisplayName ?? "", "F5");
         Add("Tidy with agent", "Actions", RunTriageAsync, "Proposals only; nothing moves until you approve");
         AddSync(ShowConversations ? "Show single messages" : "Show conversations", "Actions", ToggleConversations, "List one row per thread or per message", "Ctrl+Shift+V");
 
