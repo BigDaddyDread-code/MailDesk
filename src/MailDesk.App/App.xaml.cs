@@ -15,10 +15,20 @@ public partial class App : Application
 {
     public static IServiceProvider Services { get; private set; } = null!;
 
+    // One instance per user: the mailbox cache is a single SQLite file and syncs must not race each other.
+    private static Mutex? _instanceLock;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnMainWindowClose;
+        _instanceLock = new Mutex(true, @"Local\MailDesk.SingleInstance", out var firstInstance);
+        if (!firstInstance)
+        {
+            BringExistingInstanceForward();
+            Shutdown(0);
+            return;
+        }
         DispatcherUnhandledException += (_, args) =>
         {
             MessageBox.Show(args.Exception.ToString(), "MailDesk: unexpected error", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -62,4 +72,19 @@ public partial class App : Application
         window.Show();
         await Services.GetRequiredService<MainViewModel>().LoadAsync();
     }
+
+    private static void BringExistingInstanceForward()
+    {
+        var me = Environment.ProcessId;
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("MailDesk.App"))
+        {
+            if (p.Id == me || p.MainWindowHandle == IntPtr.Zero) continue;
+            ShowWindow(p.MainWindowHandle, 9); // SW_RESTORE, in case it is minimised
+            SetForegroundWindow(p.MainWindowHandle);
+            break;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 }

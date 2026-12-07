@@ -29,6 +29,16 @@ nothing changes on the server until you approve one.
 
 Data lives in `%LocalAppData%\MailDesk\maildesk.db`. Passwords are encrypted with Windows DPAPI (current user).
 
+### Install it
+
+To use MailDesk day to day rather than from a dev build, install it for your user account (no administrator rights needed):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\install.ps1
+```
+
+That publishes a Release build to `%LOCALAPPDATA%\Programs\MailDesk`, adds a Start menu entry and an entry in Settings > Apps, and launches it. Add `-Desktop` for a desktop shortcut. Run the same script again to update after pulling; `-Uninstall` removes the program but leaves your mail cache and settings in `%LOCALAPPDATA%\MailDesk`. MailDesk runs as one instance per user: launching it again just brings the open window forward.
+
 ### Smoke test against a real mailbox
 
 After adding an account in the app:
