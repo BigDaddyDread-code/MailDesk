@@ -394,12 +394,19 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Accounts.Add(a);
             foreach (var f in await _store.GetFoldersAsync(a.Id))
-                Folders.Add(new FolderItem(a, f));
+            {
+                var item = new FolderItem(a, f);
+                // All inboxes adds up the Inbox badges, so it follows every change to them (sync, reading, moves).
+                if (item.Kind == FolderKind.Inbox)
+                    item.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(FolderItem.UnreadCount)) UpdateAllInboxesCount(); };
+                Folders.Add(item);
+            }
             foreach (var v in Enum.GetValues<SmartView>().Where(v => v != SmartView.AllInboxes))
                 Views.Add(new FolderItem(a, v));
         }
         // One cross-account inbox at the top, anchored to the first account.
         if (Accounts.Count > 0) Views.Insert(0, new FolderItem(Accounts[0], SmartView.AllInboxes));
+        UpdateAllInboxesCount();
         GroupFoldersByAccount = Accounts.Count > 1;
         SavedSearches.Clear();
         if (Accounts.Count > 0)
@@ -541,7 +548,9 @@ public sealed partial class MainViewModel : ObservableObject
                     : $"{rows.Count} message{(rows.Count == 1 ? "" : "s")} from {rows.Select(m => m.FromAddress.ToLowerInvariant()).Distinct().Count()} sender{(rows.Select(m => m.FromAddress.ToLowerInvariant()).Distinct().Count() == 1 ? "" : "s")} you usually bin. Select all and press Delete, or open Habits to make rules.",
                 _ => $"{rows.Count} messages, {unread} unread. {SelectedFolder.Description}",
             };
-            SelectedFolder.UnreadCount = view is SmartView.Waiting or SmartView.CleanUp ? rows.Count : unread;
+            // All inboxes shows at most 500 rows, so its badge comes from the Inbox totals instead.
+            if (view == SmartView.AllInboxes) UpdateAllInboxesCount();
+            else SelectedFolder.UnreadCount = view is SmartView.Waiting or SmartView.CleanUp ? rows.Count : unread;
             return;
         }
 
@@ -565,7 +574,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             try
             {
-                if (v.View == SmartView.AllInboxes) v.UnreadCount = Folders.Where(f => f.Kind == FolderKind.Inbox).Sum(f => f.UnreadCount);
+                if (v.View == SmartView.AllInboxes) UpdateAllInboxesCount();
                 else if (v.View == SmartView.Priority) v.UnreadCount = (await _store.GetSmartViewAsync(v.Account.Id, SmartView.Priority)).Count(m => !m.IsRead);
                 else if (v.View == SmartView.Waiting) v.UnreadCount = (await _store.GetSmartViewAsync(v.Account.Id, SmartView.Waiting)).Count;
                 else if (v.View == SmartView.CleanUp) v.UnreadCount = (await _store.GetSmartViewAsync(v.Account.Id, SmartView.CleanUp)).Count;
@@ -573,6 +582,13 @@ public sealed partial class MainViewModel : ObservableObject
             catch { /* a count is decoration; never let it break loading */ }
         }
         await RefreshRemindersAsync();
+    }
+
+    /// <summary>The All inboxes badge: the unread total of every account's Inbox.</summary>
+    private void UpdateAllInboxesCount()
+    {
+        var all = Views.FirstOrDefault(v => v.IsUnified);
+        if (all is not null) all.UnreadCount = Folders.Where(f => f.Kind == FolderKind.Inbox).Sum(f => f.UnreadCount);
     }
 
     /// <summary>The server folders a smart view is built from, so Sync can refresh them.</summary>
@@ -739,7 +755,8 @@ public sealed partial class MainViewModel : ObservableObject
                 await _sync.SetFlagsAsync(AccountOf(message), message, isRead: true);
                 var home = Folders.FirstOrDefault(f => f.Folder.Id == message.FolderId) ?? SelectedFolder;
                 home.UnreadCount = Math.Max(0, home.UnreadCount - 1);
-                if (SelectedFolder.IsView && !ReferenceEquals(home, SelectedFolder) && SelectedFolder.View != SmartView.Waiting)
+                // All inboxes follows the Inbox badge on its own; other views count down here.
+                if (SelectedFolder.IsView && !ReferenceEquals(home, SelectedFolder) && SelectedFolder.View is not SmartView.Waiting and not SmartView.AllInboxes)
                     SelectedFolder.UnreadCount = Math.Max(0, SelectedFolder.UnreadCount - 1);
                 foreach (var t in Thread.Where(t => t.Message.Id == message.Id).ToList())
                 {
