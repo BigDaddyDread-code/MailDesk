@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Installs MailDesk for the current user: a Release build in %LOCALAPPDATA%\Programs\MailDesk,
-  a Start menu entry, an entry in Settings > Apps, and optionally a desktop shortcut.
+  a Start menu entry, an entry in Settings > Apps, registration as a mail (mailto) handler,
+  and optionally a desktop shortcut.
 
 .DESCRIPTION
   No administrator rights are needed; nothing is written outside the user profile.
@@ -19,6 +20,7 @@ param(
     [string]$Dest = (Join-Path $env:LOCALAPPDATA 'Programs\MailDesk'),
     [switch]$Desktop,
     [switch]$NoLaunch,
+    [switch]$NoDefaultPrompt,
     [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
@@ -32,8 +34,42 @@ function Stop-MailDesk {
     if ($running) { Write-Host 'Closing the running MailDesk...'; $running | Stop-Process -Force; Start-Sleep -Seconds 1 }
 }
 
+# Mail handler registration (per user): makes MailDesk appear in Settings > Default apps for mailto links.
+# Windows does not let a program make itself the default; the user picks it there.
+$progId = 'HKCU:\Software\Classes\MailDesk.mailto'
+$clientKey = 'HKCU:\Software\Clients\Mail\MailDesk'
+function Register-MailHandler {
+    New-Item -Path "$progId\shell\open\command" -Force | Out-Null
+    New-Item -Path "$progId\DefaultIcon" -Force | Out-Null
+    Set-ItemProperty $progId '(default)' 'MailDesk mail link'
+    Set-ItemProperty $progId 'FriendlyTypeName' 'MailDesk mail link'
+    Set-ItemProperty "$progId\DefaultIcon" '(default)' "`"$exe`",0"
+    Set-ItemProperty "$progId\shell\open\command" '(default)' "`"$exe`" `"%1`""
+
+    New-Item -Path "$clientKey\Capabilities\URLAssociations" -Force | Out-Null
+    New-Item -Path "$clientKey\shell\open\command" -Force | Out-Null
+    Set-ItemProperty $clientKey '(default)' 'MailDesk'
+    Set-ItemProperty "$clientKey\shell\open\command" '(default)' "`"$exe`""
+    Set-ItemProperty "$clientKey\Capabilities" 'ApplicationName' 'MailDesk'
+    Set-ItemProperty "$clientKey\Capabilities" 'ApplicationDescription' 'Mail with an agent that proposes and never acts on its own.'
+    Set-ItemProperty "$clientKey\Capabilities" 'ApplicationIcon' "`"$exe`",0"
+    Set-ItemProperty "$clientKey\Capabilities\URLAssociations" 'mailto' 'MailDesk.mailto'
+
+    New-Item -Path 'HKCU:\Software\RegisteredApplications' -Force | Out-Null
+    Set-ItemProperty 'HKCU:\Software\RegisteredApplications' 'MailDesk' 'Software\Clients\Mail\MailDesk\Capabilities'
+}
+function Unregister-MailHandler {
+    foreach ($k in $progId, $clientKey) { if (Test-Path $k) { Remove-Item $k -Recurse -Force } }
+    Remove-ItemProperty 'HKCU:\Software\RegisteredApplications' 'MailDesk' -ErrorAction SilentlyContinue
+}
+function Test-MailtoDefault {
+    $choice = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\mailto\UserChoice' -ErrorAction SilentlyContinue
+    return $choice.ProgId -eq 'MailDesk.mailto'
+}
+
 if ($Uninstall) {
     Stop-MailDesk
+    Unregister-MailHandler
     foreach ($p in $startMenu, $desktopLnk) { if (Test-Path $p) { Remove-Item $p -Force } }
     if (Test-Path $uninstallKey) { Remove-Item $uninstallKey -Recurse -Force }
     if (Test-Path $Dest) { Remove-Item $Dest -Recurse -Force }
@@ -86,6 +122,13 @@ Set-ItemProperty $uninstallKey NoRepair 1 -Type DWord
 $size = [int]((Get-ChildItem $Dest -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
 Set-ItemProperty $uninstallKey EstimatedSize $size -Type DWord
 
+Register-MailHandler
+
 Write-Host "Installed MailDesk $version to $Dest ($([math]::Round($size/1KB)) MB)."
 Write-Host "Start menu: MailDesk$(if ($Desktop) { '; desktop shortcut added' })."
+if (Test-MailtoDefault) { Write-Host "MailDesk opens mailto links." }
+elseif (-not $NoDefaultPrompt) {
+    Write-Host "To open mail links in MailDesk, choose it for MAILTO on the Default apps page that is opening now."
+    Start-Process "ms-settings:defaultapps?registeredAppUser=MailDesk"
+}
 if (-not $NoLaunch) { Start-Process $exe -WorkingDirectory $Dest }

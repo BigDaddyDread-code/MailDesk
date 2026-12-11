@@ -331,6 +331,13 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private Task ComposeNewAsync() => OpenComposeAsync(new OutgoingMessage());
 
+    /// <summary>Opens a draft from a mailto: link clicked elsewhere in Windows. Only ever a draft: sending stays a click.</summary>
+    public async Task ComposeFromMailtoAsync(string link)
+    {
+        if (!Core.Text.MailtoLink.TryParse(link, out var seed)) { StatusText = "That mail link could not be read."; return; }
+        await OpenComposeAsync(seed);
+    }
+
     [RelayCommand]
     private Task ReplyAsync() => ReplyCoreAsync(replyAll: false);
 

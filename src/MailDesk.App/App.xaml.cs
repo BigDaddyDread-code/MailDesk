@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using MailDesk.Agent;
 using MailDesk.App.Services;
@@ -6,6 +6,7 @@ using MailDesk.App.ViewModels;
 using MailDesk.Core.Security;
 using MailDesk.Core.Services;
 using MailDesk.Core.Storage;
+using MailDesk.Core.Text;
 using MailDesk.Mail;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,15 +18,21 @@ public partial class App : Application
 
     // One instance per user: the mailbox cache is a single SQLite file and syncs must not race each other.
     private static Mutex? _instanceLock;
+    private readonly InstanceChannel _channel = new();
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnMainWindowClose;
+        var mailto = e.Args.FirstOrDefault(MailtoLink.IsMailto);
+
         _instanceLock = new Mutex(true, @"Local\MailDesk.SingleInstance", out var firstInstance);
         if (!firstInstance)
         {
-            BringExistingInstanceForward();
+            // Hand the link (or just "come to the front") to the running copy, then leave.
+            AllowRunningInstanceToComeForward();
+            if (!InstanceChannel.TrySend(mailto ?? InstanceChannel.Activate)) BringExistingInstanceForward();
             Shutdown(0);
             return;
         }
@@ -70,7 +77,38 @@ public partial class App : Application
         var window = Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
-        await Services.GetRequiredService<MainViewModel>().LoadAsync();
+        _channel.Listen(message => Dispatcher.InvokeAsync(() => OnSecondLaunchAsync(message)));
+        var vm = Services.GetRequiredService<MainViewModel>();
+        await vm.LoadAsync();
+        _ready.TrySetResult();
+        if (mailto is not null) await vm.ComposeFromMailtoAsync(mailto);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _channel.Dispose();
+        base.OnExit(e);
+    }
+
+    /// <summary>Another launch handed over its command line: come to the front, and open a draft for a mailto link.</summary>
+    private async Task OnSecondLaunchAsync(string message)
+    {
+        if (MainWindow is { } window)
+        {
+            if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+            window.Activate();
+        }
+        if (!MailtoLink.IsMailto(message)) return;
+        await _ready.Task;
+        await Services.GetRequiredService<MainViewModel>().ComposeFromMailtoAsync(message.Trim());
+    }
+
+    /// <summary>Windows only lets the process the user just launched take the foreground; pass that right on.</summary>
+    private static void AllowRunningInstanceToComeForward()
+    {
+        var me = Environment.ProcessId;
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("MailDesk.App"))
+            if (p.Id != me) AllowSetForegroundWindow(p.Id);
     }
 
     private static void BringExistingInstanceForward()
@@ -87,4 +125,5 @@ public partial class App : Application
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int dwProcessId);
 }
