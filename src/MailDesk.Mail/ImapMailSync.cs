@@ -148,8 +148,8 @@ public sealed class ImapMailSync : IMailSync
             .Select(s => ToSummary(folder.Id, s)).ToList();
         if (rows.Count > 0) await _store.UpsertMessagesAsync(rows, ct);
 
+        // Not remote.Unread: opening a folder doesn't fetch it, so it reads 0. The store counts unread from the cache.
         folder.TotalCount = remote.Count;
-        folder.UnreadCount = remote.Unread;
         folder.HighestUid = Math.Max(folder.HighestUid, rows.Count > 0 ? rows.Max(r => r.Uid) : 0);
         await _store.UpsertFolderAsync(folder, ct);
 

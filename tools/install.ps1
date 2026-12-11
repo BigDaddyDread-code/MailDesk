@@ -63,7 +63,11 @@ function Unregister-MailHandler {
     Remove-ItemProperty 'HKCU:\Software\RegisteredApplications' 'MailDesk' -ErrorAction SilentlyContinue
 }
 function Test-MailtoDefault {
-    $choice = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\mailto\UserChoice' -ErrorAction SilentlyContinue
+    # Newer Windows 11 builds keep the choice in UserChoiceLatest and can leave a stale UserChoice beside it.
+    $root = 'HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\mailto'
+    $latest = Get-ItemProperty "$root\UserChoiceLatest\ProgId" -ErrorAction SilentlyContinue
+    if ($latest) { return $latest.ProgId -eq 'MailDesk.mailto' }
+    $choice = Get-ItemProperty "$root\UserChoice" -ErrorAction SilentlyContinue
     return $choice.ProgId -eq 'MailDesk.mailto'
 }
 

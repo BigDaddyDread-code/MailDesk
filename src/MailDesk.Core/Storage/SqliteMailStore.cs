@@ -730,16 +730,21 @@ public sealed class SqliteMailStore : IMailStore
         try
         {
             using var conn = Open();
-            var id = await conn.ExecuteScalarAsync<long>("""
+            // Once a folder has cached messages, its unread count is counted from them, so the badge always
+            // matches the list (and an IMAP Unread that was never asked for cannot reset it to 0).
+            var saved = await conn.QuerySingleAsync<(long Id, int UnreadCount)>("""
                 INSERT INTO folders (AccountId, FullName, DisplayName, Kind, UidValidity, HighestUid, TotalCount, UnreadCount, IsSubscribed)
                 VALUES (@AccountId, @FullName, @DisplayName, @Kind, @UidValidity, @HighestUid, @TotalCount, @UnreadCount, @IsSubscribed)
                 ON CONFLICT(AccountId, FullName) DO UPDATE SET
                     DisplayName=excluded.DisplayName, Kind=excluded.Kind, UidValidity=excluded.UidValidity,
-                    HighestUid=excluded.HighestUid, TotalCount=excluded.TotalCount, UnreadCount=excluded.UnreadCount, IsSubscribed=excluded.IsSubscribed;
-                SELECT Id FROM folders WHERE AccountId=@AccountId AND FullName=@FullName;
+                    HighestUid=excluded.HighestUid, TotalCount=excluded.TotalCount, IsSubscribed=excluded.IsSubscribed,
+                    UnreadCount=CASE WHEN EXISTS (SELECT 1 FROM messages WHERE FolderId=folders.Id)
+                        THEN (SELECT COUNT(*) FROM messages WHERE FolderId=folders.Id AND IsRead=0) ELSE excluded.UnreadCount END;
+                SELECT Id, UnreadCount FROM folders WHERE AccountId=@AccountId AND FullName=@FullName;
                 """, f);
-            f.Id = id;
-            return id;
+            f.Id = saved.Id;
+            f.UnreadCount = saved.UnreadCount;
+            return saved.Id;
         }
         finally { _writeLock.Release(); }
     }

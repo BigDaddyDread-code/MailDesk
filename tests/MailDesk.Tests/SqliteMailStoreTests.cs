@@ -53,6 +53,33 @@ public sealed class SqliteMailStoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Saving_a_folder_after_sync_keeps_the_unread_count_of_its_messages()
+    {
+        var (_, folder) = await SeedAsync();
+        await _store.UpsertMessagesAsync(
+        [
+            new MessageSummary { FolderId = folder.Id, Uid = 1, Subject = "a", FromAddress = "a@x.com", IsRead = false },
+            new MessageSummary { FolderId = folder.Id, Uid = 2, Subject = "b", FromAddress = "a@x.com", IsRead = false },
+            new MessageSummary { FolderId = folder.Id, Uid = 3, Subject = "c", FromAddress = "a@x.com", IsRead = true },
+        ]);
+
+        folder.UnreadCount = 0; // what a sync used to write: the server's count, never fetched
+        await _store.UpsertFolderAsync(folder);
+
+        Assert.Equal(2, folder.UnreadCount);
+        Assert.Equal(2, (await _store.GetFolderAsync(folder.Id))!.UnreadCount);
+    }
+
+    [Fact]
+    public async Task A_folder_with_no_cached_messages_keeps_the_count_it_is_given()
+    {
+        var (_, folder) = await SeedAsync();
+        folder.UnreadCount = 4;
+        await _store.UpsertFolderAsync(folder);
+        Assert.Equal(4, (await _store.GetFolderAsync(folder.Id))!.UnreadCount);
+    }
+
+    [Fact]
     public async Task Upsert_same_uid_twice_is_idempotent()
     {
         var (_, folder) = await SeedAsync();
